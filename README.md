@@ -207,3 +207,4 @@ For support or questions, please contact:
 ---
 
 Built with ❤️ for the DevOps community
+# lab2w7-Deploy-a-Standalone-Node.js-App-on-AKS-and-Expose-It
