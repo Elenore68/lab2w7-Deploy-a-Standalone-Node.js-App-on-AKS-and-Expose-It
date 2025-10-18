@@ -1,210 +1,97 @@
-# DevOps Bootcamp Showcase
+Deploy a Standalone Node.js App on AKS
+Overview
 
-A modern, responsive static website showcasing a DevOps bootcamp program. Built with Node.js, Express, and vanilla JavaScript following best practices.
+This lab deploys a Node.js web app to Azure Kubernetes Service (AKS), exposing it both internally (ClusterIP) and publicly (LoadBalancer).
 
-## 🚀 Features
+Prerequisites
 
-- **Modern Design**: Clean, professional design with gradient backgrounds and smooth animations
-- **Responsive Layout**: Fully responsive design that works on all devices
-- **Interactive Elements**: Smooth scrolling, hover effects, and animated counters
-- **Performance Optimized**: Fast loading with optimized assets and minimal dependencies
-- **SEO Friendly**: Proper meta tags and semantic HTML structure
-- **Error Handling**: Custom 404 page and proper error handling
-- **Health Check**: Built-in health check endpoint for monitoring
+AKS cluster with kubectl configured
 
-## 🛠️ Tech Stack
+Azure Container Registry (ACR) or Docker Hub access
 
-- **Backend**: Node.js with Express.js
-- **Frontend**: Vanilla HTML, CSS, and JavaScript
-- **Styling**: Custom CSS with CSS Grid and Flexbox
-- **Icons**: Font Awesome
-- **Fonts**: Google Fonts (Inter)
-- **Development**: Nodemon for development
-- **Testing**: Jest with Supertest and jsdom
+Node.js installed locally
 
-## 📁 Project Structure
+Steps
+1. Clone Repository
+git clone https://github.com/saurabhd2106/sample-node-app-ci-lab-ih.git
 
-```
-sample-node-application/
-├── public/                 # Static assets
-│   ├── index.html         # Main homepage
-│   ├── 404.html           # Custom 404 page
-│   ├── styles.css         # Main stylesheet
-│   └── script.js          # Client-side JavaScript
-├── tests/                  # Test suite
-│   ├── server.test.js     # Server-side tests
-│   ├── client.test.js     # Client-side tests
-│   ├── integration.test.js # Integration tests
-│   ├── setup.js           # Test setup configuration
-│   └── README.md          # Test documentation
-├── server.js              # Express server
-├── jest.config.js         # Jest configuration
-├── package.json           # Dependencies and scripts
-└── README.md             # Project documentation
-```
 
-## 🚀 Getting Started
+2. Build and Push Docker Image
+docker build -tshahad02/lab2:v1 .
+docker push shahad02/lab2:v1
 
-### Prerequisites
 
-- Node.js (version 14 or higher)
-- npm or yarn
+Replace <registry-name> with your ACR name.
 
-### Installation
+3. Create Namespace
+kubectl create ns node-lab2
 
-1. Clone the repository:
-```bash
-git clone <repository-url>
-cd sample-node-application
-```
+4. Deploy Resources
 
-2. Install dependencies:
-```bash
-npm install
-```
+Apply all YAML manifests:
 
-3. Start the development server:
-```bash
-npm run dev
-```
+kubectl apply -f k8s/ -n node-lab2
 
-4. Open your browser and visit:
-```
-http://localhost:3000
-```
 
-### Running Tests
+Manifests include:
 
-The application includes a comprehensive test suite covering server-side, client-side, and integration testing:
+namespace.yaml
 
-```bash
-# Run all tests
-npm test
+configmap.yaml
 
-# Run tests in watch mode (for development)
-npm run test:watch
+deployment.yaml
 
-# Run tests with coverage report
-npm run test:coverage
-```
+service-clusterip.yaml
 
-**Test Coverage**: 73.91% code coverage across server and client code.
+service-loadbalancer.yaml
 
-**Test Types**:
-- **Server Tests**: Express routes, middleware, error handling
-- **Client Tests**: DOM manipulation, event handling, animations
-- **Integration Tests**: End-to-end functionality, security, performance
+5. Verify Deployment
+kubectl get pods -n node-lab2
+kubectl get svc -n node-lab2 -o wide
+kubectl rollout status deployment/node-web -n node-lab2
+kubectl get endpoints -n node-lab2
+<img width="1089" height="465" alt="{821772C8-60C6-4116-B077-BFF0802D720E}" src="https://github.com/user-attachments/assets/31094eb7-055d-4d31-9b06-f83839ff43b6" />
 
-### Production Deployment
+6. Validate Access
 
-1. Install dependencies:
-```bash
-npm install --production
-```
+External (public):
 
-2. Start the production server:
-```bash
-npm start
-```
+<img width="2550" height="1309" alt="{1101769D-7DF6-4091-B6B9-BEFDD65D7E78}" src="https://github.com/user-attachments/assets/8065d887-373d-4b9f-aa57-201d6b6b9b8e" />
 
-## 📋 Available Scripts
 
-- `npm start` - Start the production server
-- `npm run dev` - Start the development server with nodemon
-- `npm test` - Run all tests
-- `npm run test:watch` - Run tests in watch mode
-- `npm run test:coverage` - Run tests with coverage report
 
-## 🌐 API Endpoints
+Internal (from within cluster):
 
-- `GET /` - Serve the main homepage
-- `GET /health` - Health check endpoint
-- `GET /*` - Serve static files from public directory
-- `GET /*` (404) - Custom 404 page for non-existent routes
+kubectl run test --rm -i --tty --image=busybox -n node-lab2 -- wget -qO- http://node-internal:3000/health
 
-## 🎨 Design Features
+<img width="1515" height="259" alt="{286FCC65-A000-498F-914E-B2BFE90442D2}" src="https://github.com/user-attachments/assets/48884d74-383d-46c7-a6ef-0943dd172fe7" />
 
-### Responsive Design
-- Mobile-first approach
-- Breakpoints at 768px and 480px
-- Flexible grid layouts using CSS Grid and Flexbox
+Both should return HTTP 200.
 
-### Animations
-- Smooth scroll behavior
-- Fade-in animations on scroll
-- Typing effect on hero title
-- Counter animations for statistics
-- Hover effects on interactive elements
+7. Scale Test
+kubectl scale deployment node-web --replicas=5 -n node-lab2
+kubectl get pods -n node-lab2
+<img width="1130" height="192" alt="{2E62951E-4EBD-455F-9859-EB70AAAE1282}" src="https://github.com/user-attachments/assets/6b27eac6-17c4-4bab-b4b8-15387e6870a3" />
 
-### Color Scheme
-- Primary: Blue gradient (#667eea to #764ba2)
-- Accent: Yellow (#fbbf24)
-- Text: Dark gray (#1f2937)
-- Background: Light gray (#f8fafc)
 
-## 🔧 Configuration
+Confirm 5 pods are running.
 
-The application can be configured using environment variables:
+8. Rollout Test
 
-- `PORT` - Server port (default: 3000)
-- `NODE_ENV` - Environment mode (development/production)
+Update image version in deployment.yaml, then:
 
-## 📱 Browser Support
+kubectl apply -f k8s/deployment.yaml -n node-lab2
+kubectl rollout status deployment/node-web -n node-lab2
 
-- Chrome (latest)
-- Firefox (latest)
-- Safari (latest)
-- Edge (latest)
-- Mobile browsers
+9. Cleanup
+kubectl delete ns node-lab2
 
-## 🚀 Deployment Options
+Notes
 
-### Docker Deployment
+The app listens on port 3000 and exposes / and /health endpoints.
 
-Create a `Dockerfile`:
-```dockerfile
-FROM node:18-alpine
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci --only=production
-COPY . .
-EXPOSE 3000
-CMD ["npm", "start"]
-```
+ClusterIP service (node-internal) is for internal-only access.
 
-### Static Hosting
+LoadBalancer service (node-public) provides external access on port 80.
 
-The static files in the `public/` directory can be deployed to any static hosting service:
-- Netlify
-- Vercel
-- GitHub Pages
-- AWS S3 + CloudFront
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
-
-## 📄 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## 🙏 Acknowledgments
-
-- Font Awesome for icons
-- Google Fonts for typography
-- Express.js community for the excellent framework
-
-## 📞 Support
-
-For support or questions, please contact:
-- Email: info@devopsbootcamp.com
-- Phone: +1 (555) 123-4567
-
----
-
-Built with ❤️ for the DevOps community
-# lab2w7-Deploy-a-Standalone-Node.js-App-on-AKS-and-Expose-It
+Deployment uses 3 replicas by default, scalable to 5.
